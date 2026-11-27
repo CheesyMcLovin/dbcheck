@@ -1,0 +1,22 @@
+# dbcheck config — secrets live in environment variables, never in this file.
+
+[defaults]
+timeout_secs = 10
+
+[[target]]
+name = "mssql-dev"
+engine = "mssql"
+host = "localhost"
+port = 1433
+user_env = "MSSQL_USER"
+pass_env = "MSSQL_PASS"
+trust_cert = true          # dev only: SQL Server container uses a self-signed cert
+backup_warn_hours = 26
+backup_fail_hours = 50
+
+[[target]]
+name = "mongo-dev"
+engine = "mongodb"
+uri_env = "MONGO_URI"      # e.g. mongodb://localhost:27017/?directConnection=true
+lag_warn_secs = 30
+lag_fail_secs = 300

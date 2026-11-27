@@ -1,0 +1,27 @@
+[package]
+name = "dbcheck"
+version = "0.1.0"
+description = "Single-binary health checker for SQL Server and MongoDB"
+license = "MIT"
+authors = ["Ken Daniel Llamanzares"]
+repository = "https://github.com/print-kendaniel/dbcheck"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.105"
+async-trait = "0.1.92"
+clap = { version = "4.6.10", features = ["derive"] }
+comfy-table = "8.0.1"
+futures = "0.3.34"
+mongodb = "3.10.2"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tiberius = { version = "0.13.0", default-features = false, features = ["tds73", "rustls"] }
+tokio = { version = "1.54.1", features = ["full"] }
+tokio-util = { version = "0.7.20", features = ["compat"] }
+toml = "1.2.3"
+
+[profile.release]
+strip = true      # drop debug symbols -> much smaller binary
+lto = true
+codegen-units = 1

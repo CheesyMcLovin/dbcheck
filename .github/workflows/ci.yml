@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
+  integration:
+    # Runs the real binary against real databases.
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: docker compose up -d --wait
+      - name: Fresh SQL Server has no backups, so dbcheck must exit 2
+        run: |
+          set +e
+          cargo run --release --quiet -- run -c examples/targets.toml; code=$?
+          test "$code" -eq 2
+        env:
+          MSSQL_USER: sa
+          MSSQL_PASS: DbCheck_Dev_123!
+          MONGO_URI: mongodb://localhost:27017/?directConnection=true
+      - name: After backups, everything must be OK (exit 0)
+        run: ./scripts/demo.sh --backup && cargo run --release --quiet -- run -c examples/targets.toml
+        env:
+          MSSQL_USER: sa
+          MSSQL_PASS: DbCheck_Dev_123!
+          MONGO_URI: mongodb://localhost:27017/?directConnection=true
+
+  release-binaries:
+    # Attach Linux and Windows binaries to every v* tag.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            file: dbcheck
+          - os: windows-latest
+            file: dbcheck.exe
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: target/release/${{ matrix.file }}
